@@ -1,0 +1,45 @@
+name: Deep Research Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Topic to research'
+        required: true
+  schedule:
+    - cron: '0 9 1 * *' # Run monthly on the 1st at 9am
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Important: allows pushing back to the repo
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Setup Node
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Dependencies
+        run: npm ci
+        working-directory: packages/ai-blog-module
+
+      - name: Run Deep Research
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          TOPIC: ${{ github.event.inputs.topic || 'Monthly AI Trend Report' }}
+        run: npx ts-node scripts/deep-research-worker.ts
+        working-directory: packages/ai-blog-module
+
+      - name: Commit & Push Results
+        run: |
+          git config --global user.name 'AI Researcher'
+          git config --global user.email 'bot@antigravity.ai'
+          git add data/research
+          git commit -m "chore: added deep research report for $TOPIC" || echo "No changes to commit"
+          git push
