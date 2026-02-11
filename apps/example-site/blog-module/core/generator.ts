@@ -2,6 +2,7 @@ import { AiBlogConfig } from '../config/schema';
 import { AIProvider, StorageAdapter, Post } from './types';
 import { CompetitorsManager } from '../features/competitors';
 import { FirecrawlAdapter } from '../adapters/sources/firecrawl';
+import { DeepResearcher } from './deep-researcher';
 
 export class Generator {
   private config: AiBlogConfig;
@@ -9,6 +10,7 @@ export class Generator {
   private storage: StorageAdapter;
   private competitors: CompetitorsManager;
   private researchAdapter?: FirecrawlAdapter;
+  private deepResearcher?: DeepResearcher;
 
   constructor(config: AiBlogConfig, ai: AIProvider, storage: StorageAdapter) {
     this.config = config;
@@ -19,6 +21,7 @@ export class Generator {
     const firecrawlKey = process.env.FIRECRAWL_API_KEY;
     if (firecrawlKey) {
       this.researchAdapter = new FirecrawlAdapter(firecrawlKey);
+      this.deepResearcher = new DeepResearcher(ai, this.researchAdapter);
     }
   }
 
@@ -119,8 +122,14 @@ export class Generator {
       }
     }
 
-    if (researchMode === 'deep') {
-      return `[Deep Research Note] This article was generated using the dedicated Deep Research worker. Context for: ${topic}`;
+    if (researchMode === 'deep' && this.deepResearcher) {
+      console.log(`[Generator] Performing Deep Research for: ${topic}`);
+      const { depth, breadth, reportStyle } = this.config.deepResearch || {};
+
+      const result = await this.deepResearcher.research(topic, breadth, depth);
+      const report = await this.deepResearcher.writeFinalReport(topic, result.learnings, reportStyle);
+
+      return `[Deep Research Report]\n${report}\n\n[Sources]\n${result.visitedUrls.join('\n')}`;
     }
 
     return `Internal Knowledge Check for: ${topic}. Focus on technical details and unique insights.`;
@@ -136,7 +145,9 @@ export class Generator {
       You are a professional blog author.
       Goal: Write a post with title "${title}".
       Typology Intent: ${intent}
+      Typology Intent: ${intent}
       Research Context: ${research}
+      Writing Style: ${this.config.content.writingStyle || "Engaging and professional"}
       
       SEO Strategy (Intensity ${seoIntensity}/10):
       ${seoIntensity < 3 ? "- Focus purely on user value and readability. Ignore keywords." :

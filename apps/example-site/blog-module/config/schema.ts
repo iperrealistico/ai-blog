@@ -105,6 +105,13 @@ export const ContentConfigSchema = z.object({
   imagePolicy: z.enum(['generate', 'none']).default('none'), // Global fallback
   slugStyle: z.enum(['hyphenated', 'underscore']).default('hyphenated'),
   language: z.string().default('en'),
+  writingStyle: z.string().optional().describe("Description of the desired tone and style for the article (e.g., 'witty and concise', 'academic and detailed')"),
+});
+
+export const DeepResearchConfigSchema = z.object({
+  depth: z.number().min(1).max(5).default(2),
+  breadth: z.number().min(1).max(10).default(4),
+  reportStyle: z.string().optional().describe("Instructions for the research report format (e.g., 'bullet points', 'narrative')"),
 });
 
 export const SourcesConfigSchema = z.object({
@@ -121,6 +128,7 @@ export const AiBlogConfigSchema = z.object({
   ai: AIConfigSchema,
   content: ContentConfigSchema,
   sources: SourcesConfigSchema,
+  deepResearch: DeepResearchConfigSchema.optional(),
   scheduling: z.object({
     schedules: z.array(ScheduleSchema),
   }),
